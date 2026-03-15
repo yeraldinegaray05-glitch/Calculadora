@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predictor CMJ — Potencia & Altura de Salto</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #05080f;
+  --surface: #0d1320;
+  --card: #111827;
+  --border: #1a2540;
+  --border2: #243050;
+  --blue: #3b82f6;
+  --cyan: #06b6d4;
+  --green: #10b981;
+  --purple: #8b5cf6;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --muted: #4b6080;
+  --muted2: #64748b;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: 'Syne', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* Animated grid background */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none; z-index: 0;
+}
+
+/* Glow orbs */
+body::after {
+  content: '';
+  position: fixed;
+  top: -200px; left: -200px;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(59,130,246,0.06) 0%, transparent 70%);
+  pointer-events: none; z-index: 0;
+}
+
+.wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 5rem;
+  position: relative; z-index: 1;
+}
+
+/* ── HEADER ── */
+header { text-align: center; margin-bottom: 3.5rem; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: rgba(59,130,246,0.08);
+  border: 1px solid rgba(59,130,246,0.2);
+  color: var(--blue);
+  font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase;
+  padding: 0.3rem 0.9rem; border-radius: 999px;
+  margin-bottom: 1.25rem;
+}
+.pill::before { content: '●'; font-size: 0.5rem; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-weight: 800; line-height: 1.1;
+  background: linear-gradient(120deg, #fff 0%, var(--cyan) 45%, var(--blue) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.75rem;
+}
+
+header p {
+  color: var(--muted2); font-size: 0.82rem;
+  max-width: 520px; margin: 0 auto; line-height: 1.8;
+}
+
+/* ── SECTION LABEL ── */
+.sec-label {
+  font-family: var(--font-display);
+  font-size: 0.65rem; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--blue); margin-bottom: 1rem;
+  display: flex; align-items: center; gap: 0.6rem;
+}
+.sec-label::after { content:''; flex:1; height:1px; background:var(--border); }
+.sec-num {
+  background: rgba(59,130,246,0.12);
+  border: 1px solid rgba(59,130,246,0.25);
+  color: var(--blue);
+  width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.6rem; font-weight: 700; flex-shrink: 0;
+}
+
+/* ── MODEL GRID ── */
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.65rem; margin-bottom: 2rem;
+}
+
+.model-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 1rem 1rem 0.85rem;
+  cursor: pointer; text-align: left;
+  transition: all 0.18s; color: var(--text);
+  position: relative; overflow: hidden;
+}
+.model-btn::after {
+  content: ''; position: absolute;
+  inset: 0; opacity: 0;
+  background: linear-gradient(135deg, rgba(59,130,246,0.06), transparent);
+  transition: opacity 0.2s;
+}
+.model-btn:hover { border-color: var(--border2); }
+.model-btn:hover::after { opacity: 1; }
+.model-btn.active {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px rgba(59,130,246,0.2), 0 0 24px rgba(59,130,246,0.08);
+}
+.model-btn.active::after { opacity: 1; }
+
+.mb-name {
+  font-family: var(--font-display); font-weight: 700; font-size: 0.82rem;
+  margin-bottom: 0.2rem;
+}
+.mb-badges { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.badge {
+  font-size: 0.58rem; padding: 0.12rem 0.4rem; border-radius: 4px;
+  text-transform: uppercase; letter-spacing: 0.07em; font-weight: 500;
+}
+.b-all  { background:rgba(59,130,246,0.12); color:var(--blue); border:1px solid rgba(59,130,246,0.2); }
+.b-nohiper { background:rgba(16,185,129,0.12); color:var(--green); border:1px solid rgba(16,185,129,0.2); }
+.b-hiper { background:rgba(139,92,246,0.12); color:var(--purple); border:1px solid rgba(139,92,246,0.2); }
+.b-r2 { background:rgba(6,182,212,0.1); color:var(--cyan); border:1px solid rgba(6,182,212,0.2); }
+
+/* ── FORM CARD ── */
+.form-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 2rem; margin-bottom: 1.25rem;
+}
+
+.inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 1rem; margin-bottom: 1.5rem;
+}
+
+.field { display: flex; flex-direction: column; gap: 0.35rem; }
+.field label {
+  font-size: 0.65rem; color: var(--muted2);
+  text-transform: uppercase; letter-spacing: 0.12em;
+}
+.field-hint { font-size: 0.58rem; color: var(--muted); margin-top: -0.15rem; }
+
+.field input, .field select {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 8px; padding: 0.58rem 0.75rem;
+  color: var(--text); font-family: var(--font-mono); font-size: 0.82rem;
+  outline: none; transition: border-color 0.18s, box-shadow 0.18s;
+  width: 100%; -webkit-appearance: none; appearance: none;
+}
+.field input:focus, .field select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.field select option { background: var(--surface); }
+
+/* ── OPTIONAL REAL VALUE ── */
+.opt-card {
+  background: rgba(16,185,129,0.04);
+  border: 1px solid rgba(16,185,129,0.15);
+  border-radius: 12px; padding: 1.1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.opt-toggle { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+.toggle-sw {
+  appearance: none; width: 38px; height: 21px;
+  background: var(--border); border-radius: 999px;
+  position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0;
+}
+.toggle-sw::after {
+  content: ''; position: absolute;
+  top: 3px; left: 3px; width: 15px; height: 15px;
+  background: white; border-radius: 50%; transition: left 0.2s;
+}
+.toggle-sw:checked { background: var(--green); }
+.toggle-sw:checked::after { left: 20px; }
+.opt-label { font-size: 0.78rem; color: var(--green); font-weight: 500; }
+.opt-fields {
+  display: none; margin-top: 1rem;
+  display: none;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 1rem;
+}
+.opt-fields.visible { display: grid; }
+
+/* ── PREDICT BUTTON ── */
+.btn-predict {
+  width: 100%; padding: 0.95rem;
+  background: linear-gradient(135deg, var(--blue) 0%, #1d4ed8 100%);
+  border: none; border-radius: 10px;
+  color: white; font-family: var(--font-display);
+  font-size: 0.95rem; font-weight: 700;
+  letter-spacing: 0.06em; cursor: pointer;
+  text-transform: uppercase;
+  transition: opacity 0.18s, transform 0.1s;
+  box-shadow: 0 4px 20px rgba(59,130,246,0.25);
+}
+.btn-predict:hover { opacity: 0.9; }
+.btn-predict:active { transform: scale(0.99); }
+
+.err-msg {
+  background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25);
+  color: var(--red); padding: 0.65rem 0.9rem; border-radius: 8px;
+  font-size: 0.76rem; margin-top: 0.75rem; display: none;
+}
+.err-msg.on { display: block; }
+
+/* ── RESULTS ── */
+.results-wrap { display: none; animation: fadeUp 0.35s ease; }
+.results-wrap.on { display: block; }
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(14px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem; margin-bottom: 1rem;
+}
+@media(max-width:600px) { .results-grid { grid-template-columns:1fr; } }
+
+.res-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 1.5rem;
+}
+.res-card-title {
+  font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.16em;
+  margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;
+}
+.res-card-title.power { color: var(--cyan); }
+.res-card-title.height { color: var(--green); }
+.res-card-title .dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+}
+.dot-cyan { background: var(--cyan); }
+.dot-green { background: var(--green); }
+
+.big-val {
+  font-family: var(--font-display); font-size: clamp(2rem,6vw,3rem);
+  font-weight: 800; line-height: 1; margin-bottom: 0.3rem;
+}
+.big-val.cyan { color: var(--cyan); }
+.big-val.green { color: var(--green); }
+.big-unit { font-size: 0.85rem; color: var(--muted2); margin-left: 0.2rem; }
+.model-tag { font-size: 0.62rem; color: var(--muted); margin-top: 0.4rem; }
+
+/* Stats mini grid */
+.stats-mini {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr));
+  gap: 0.6rem; margin-top: 1rem;
+}
+.stat-mini {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.7rem; text-align: center;
+}
+.stat-mini-label { font-size: 0.56rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:0.3rem; }
+.stat-mini-val { font-family:var(--font-display); font-size:0.95rem; font-weight:700; }
+.sv-cyan { color:var(--cyan); } .sv-green { color:var(--green); }
+.sv-amber { color:var(--amber); } .sv-red { color:var(--red); }
+.sv-muted { color:var(--muted2); }
+
+/* Comparison bar */
+.cmp-block {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem; margin-top: 0.75rem;
+}
+.cmp-label { font-size: 0.62rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.12em; margin-bottom:0.6rem; }
+.bar-track { height:7px; background:var(--border); border-radius:999px; overflow:hidden; margin-bottom:0.4rem; }
+.bar-fill  { height:100%; border-radius:999px; transition:width 0.5s ease; }
+.bar-labels { display:flex; justify-content:space-between; font-size:0.65rem; color:var(--muted2); }
+
+/* Equation */
+.eq-box {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:0.7rem 0.9rem;
+  font-size:0.68rem; color:var(--muted2); line-height:1.7;
+  margin-top:0.75rem; word-break:break-word;
+}
+.eq-box span { color:var(--cyan); }
+.eq-box span.green { color:var(--green); }
+
+/* ── ADMIN / HISTORY ── */
+.admin-bar {
+  display: flex; justify-content: flex-end; margin-top: 2rem; margin-bottom: 0.5rem;
+}
+.btn-admin {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--muted2); font-family: var(--font-mono);
+  font-size: 0.68rem; padding: 0.4rem 0.85rem;
+  border-radius: 7px; cursor: pointer; letter-spacing: 0.05em;
+  transition: all 0.18s;
+}
+.btn-admin:hover { border-color: var(--amber); color: var(--amber); }
+
+/* Lock overlay */
+.lock-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+  z-index: 100; align-items: center; justify-content: center;
+}
+.lock-overlay.on { display: flex; }
+.lock-box {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 16px; padding: 2rem; width: 320px; text-align: center;
+}
+.lock-box h3 { font-family:var(--font-display); font-size:1.1rem; margin-bottom:0.4rem; }
+.lock-box p  { font-size:0.72rem; color:var(--muted2); margin-bottom:1.25rem; }
+.lock-box input {
+  width:100%; background:var(--surface); border:1px solid var(--border2);
+  border-radius:8px; padding:0.65rem 0.9rem;
+  color:var(--text); font-family:var(--font-mono); font-size:0.9rem;
+  outline:none; text-align:center; letter-spacing:0.15em;
+  transition: border-color 0.18s;
+}
+.lock-box input:focus { border-color:var(--blue); }
+.lock-err { font-size:0.7rem; color:var(--red); margin-top:0.5rem; min-height:1rem; }
+.lock-btns { display:flex; gap:0.6rem; margin-top:1rem; }
+.btn-unlock {
+  flex:1; padding:0.65rem;
+  background:linear-gradient(135deg,var(--blue),#1d4ed8);
+  border:none; border-radius:8px; color:white;
+  font-family:var(--font-display); font-weight:700; font-size:0.82rem;
+  cursor:pointer; letter-spacing:0.05em;
+}
+.btn-cancel {
+  padding:0.65rem 1rem;
+  background:transparent; border:1px solid var(--border2);
+  border-radius:8px; color:var(--muted2);
+  font-family:var(--font-mono); font-size:0.78rem; cursor:pointer;
+}
+
+/* History panel */
+.history-panel {
+  display:none; background:var(--card); border:1px solid var(--border);
+  border-radius:16px; padding:1.75rem; margin-top:1rem;
+  animation: fadeUp 0.3s ease;
+}
+.history-panel.on { display:block; }
+
+.history-toolbar {
+  display:flex; justify-content:space-between; align-items:center;
+  flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;
+}
+.h-count { font-size:0.7rem; color:var(--muted2); margin-top:0.2rem; }
+
+.btn-xlsx {
+  display:flex; align-items:center; gap:0.4rem;
+  background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25);
+  color:var(--green); padding:0.45rem 0.9rem;
+  border-radius:7px; font-family:var(--font-display);
+  font-size:0.7rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:0.06em; cursor:pointer; transition:all 0.18s;
+}
+.btn-xlsx:hover { background:rgba(16,185,129,0.18); }
+
+.btn-clr {
+  background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.18);
+  color:var(--red); padding:0.45rem 0.9rem;
+  border-radius:7px; font-family:var(--font-display);
+  font-size:0.7rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:0.06em; cursor:pointer; transition:all 0.18s;
+}
+.btn-clr:hover { background:rgba(239,68,68,0.14); }
+
+.tbl-wrap { overflow-x:auto; border-radius:10px; border:1px solid var(--border); }
+table { width:100%; border-collapse:collapse; font-size:0.68rem; min-width:700px; }
+thead tr { background:var(--surface); }
+th {
+  padding:0.55rem 0.7rem; text-align:left; color:var(--muted);
+  font-weight:500; text-transform:uppercase; letter-spacing:0.08em;
+  font-size:0.58rem; border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td { padding:0.6rem 0.7rem; border-bottom:1px solid rgba(26,37,64,0.5); white-space:nowrap; }
+tbody tr:last-child td { border-bottom:none; }
+tbody tr:hover { background:rgba(59,130,246,0.03); }
+.td-cyan { color:var(--cyan); font-weight:600; }
+.td-green { color:var(--green); font-weight:600; }
+.td-amber { color:var(--amber); }
+.td-red { color:var(--red); }
+.td-muted { color:var(--muted); }
+
+/* Abbr */
+.abbr-wrap { display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:0.75rem; }
+.abbr-item {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:5px; padding:0.18rem 0.5rem;
+  font-size:0.6rem; color:var(--muted2);
+}
+.abbr-item b { color:var(--text); }
+
+footer {
+  text-align:center; margin-top:3rem;
+  font-size:0.6rem; color:var(--muted); line-height:2;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="pill">CMJ · Análisis Secundario</div>
+  <h1>Predictor de Potencia<br>y Altura de Salto CMJ</h1>
+  <p>Selecciona un modelo, ingresa los datos clínicos y obtén simultáneamente la estimación de potencia (W) y altura de salto (cm).</p>
+</header>
+
+<!-- STEP 1: MODEL -->
+<div class="sec-label"><span class="sec-num">1</span> Selecciona el Modelo</div>
+<div class="model-grid" id="modelGrid"></div>
+
+<!-- STEP 2: INPUTS -->
+<div class="form-card">
+  <div class="sec-label"><span class="sec-num">2</span> Ingresa los Valores</div>
+  <div class="inputs-grid" id="inputsGrid"></div>
+
+  <!-- Optional real values -->
+  <div class="opt-card">
+    <label class="opt-toggle">
+      <input type="checkbox" class="toggle-sw" id="toggleReal">
+      <span class="opt-label">Opcional: ¿Tienes los valores reales medidos?</span>
+    </label>
+    <div class="opt-fields" id="optFields">
+      <div class="field">
+        <label>Potencia Real (W)</label>
+        <div class="field-hint">Valor medido en laboratorio</div>
+        <input type="number" id="realPower" placeholder="ej: 2850" step="0.01">
+      </div>
+      <div class="field">
+        <label>Altura Real (cm)</label>
+        <div class="field-hint">Valor medido en laboratorio</div>
+        <input type="number" id="realHeight" placeholder="ej: 32.5" step="0.01">
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-predict" onclick="predict()">⚡ Calcular Predicciones</button>
+  <div class="err-msg" id="errMsg"></div>
+</div>
+
+<!-- STEP 3: RESULTS -->
+<div class="results-wrap" id="resultsWrap">
+  <div class="sec-label"><span class="sec-num">3</span> Resultados</div>
+
+  <div class="results-grid">
+    <!-- POWER -->
+    <div class="res-card" id="resPowerCard">
+      <div class="res-card-title power"><span class="dot dot-cyan"></span>Potencia CMJ</div>
+      <div class="big-val cyan" id="resPowerVal">—</div>
+      <div class="model-tag" id="resPowerModel"></div>
+      <div class="stats-mini" id="statsPower"></div>
+      <div class="cmp-block" id="cmpPower" style="display:none">
+        <div class="cmp-label">Predicho vs Real</div>
+        <div class="bar-track"><div class="bar-fill" id="barPower" style="width:0%;background:linear-gradient(90deg,var(--cyan),var(--blue))"></div></div>
+        <div class="bar-labels"><span id="blPowerL"></span><span id="blPowerR"></span></div>
+      </div>
+      <div class="eq-box" id="eqPower"></div>
+    </div>
+
+    <!-- HEIGHT -->
+    <div class="res-card" id="resHeightCard">
+      <div class="res-card-title height"><span class="dot dot-green"></span>Altura de Salto CMJ</div>
+      <div class="big-val green" id="resHeightVal">—</div>
+      <div class="model-tag" id="resHeightModel"></div>
+      <div class="stats-mini" id="statsHeight"></div>
+      <div class="cmp-block" id="cmpHeight" style="display:none">
+        <div class="cmp-label">Predicho vs Real</div>
+        <div class="bar-track"><div class="bar-fill" id="barHeight" style="width:0%;background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div>
+        <div class="bar-labels"><span id="blHeightL"></span><span id="blHeightR"></span></div>
+      </div>
+      <div class="eq-box" id="eqHeight"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN BUTTON -->
+<div class="admin-bar">
+  <button class="btn-admin" onclick="openLock()">🔒 Panel Administrador</button>
+</div>
+
+<!-- LOCK OVERLAY -->
+<div class="lock-overlay" id="lockOverlay">
+  <div class="lock-box">
+    <h3>🔐 Acceso Restringido</h3>
+    <p>Ingresa la contraseña de administrador para ver el historial y exportar datos.</p>
+    <input type="password" id="passInput" placeholder="••••••••" onkeydown="if(event.key==='Enter')unlock()">
+    <div class="lock-err" id="lockErr"></div>
+    <div class="lock-btns">
+      <button class="btn-cancel" onclick="closeLock()">Cancelar</button>
+      <button class="btn-unlock" onclick="unlock()">Entrar →</button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY PANEL (admin only) -->
+<div class="history-panel" id="historyPanel">
+  <div class="history-toolbar">
+    <div>
+      <div class="sec-label" style="margin-bottom:0.2rem"><span class="sec-num">4</span> Historial de Cálculos</div>
+      <div class="h-count" id="hCount">0 registros</div>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+      <button class="btn-xlsx" onclick="exportXLSX()">⬇ Exportar Excel</button>
+      <button class="btn-clr"  onclick="clearHistory()">🗑 Limpiar</button>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Fecha/Hora</th><th>Modelo</th><th>Población</th>
+          <th>Potencia Pred. (W)</th><th>Potencia Real (W)</th><th>Error P (W)</th><th>Error P (%)</th>
+          <th>Altura Pred. (cm)</th><th>Altura Real (cm)</th><th>Error A (cm)</th><th>Error A (%)</th>
+          <th>R² Pot.</th><th>RMSE Pot.</th><th>R² Alt.</th><th>RMSE Alt.</th>
+        </tr>
+      </thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ABBREVIATIONS -->
+<div style="margin-top:2.5rem">
+  <div class="sec-label">Referencia · Abreviaturas</div>
+  <div class="abbr-wrap">
+    <div class="abbr-item"><b>Peso</b> kg</div>
+    <div class="abbr-item"><b>Talla</b> cm</div>
+    <div class="abbr-item"><b>IMC</b> Índice de Masa Corporal (kg/m²)</div>
+    <div class="abbr-item"><b>MM</b> Masa Muscular (kg)</div>
+    <div class="abbr-item"><b>MLG</b> Masa Libre de Grasa (kg)</div>
+    <div class="abbr-item"><b>MG</b> Masa Grasa (kg)</div>
+    <div class="abbr-item"><b>%M / %MME</b> % Músculo Esquelético</div>
+    <div class="abbr-item"><b>%G / %MG</b> % Grasa Corporal</div>
+    <div class="abbr-item"><b>IFF</b> Índice Masa Libre de Grasa</div>
+    <div class="abbr-item"><b>IG / IMG</b> Índice de Grasa (kg/m²)</div>
+    <div class="abbr-item"><b>IMME</b> Índice Masa Muscular Esquelética (kg/m²)</div>
+    <div class="abbr-item"><b>IMLG</b> Índice Masa Libre de Grasa (kg/m²)</div>
+    <div class="abbr-item"><b>MME</b> Masa Músculo Esquelética (kg)</div>
+    <div class="abbr-item"><b>MMag</b> Masa Magra (kg)</div>
+    <div class="abbr-item"><b>Score TB</b> Test de Beighton (0–9)</div>
+    <div class="abbr-item"><b>30CST</b> Chair Stand Test (reps)</div>
+    <div class="abbr-item"><b>IPAQ</b> Cuestionario Actividad Física</div>
+    <div class="abbr-item"><b>LT / LT Der</b> Lunge Test dorsiflexión (°)</div>
+    <div class="abbr-item"><b>Sexo</b> 0 = Masculino · 1 = Femenino</div>
+  </div>
+</div>
+
+<footer>
+  Modelos de regresión lineal múltiple · CMJ = Counter Movement Jump<br>
+  R² ajustado · Los resultados son estimaciones clínicas, no diagnósticos
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+// ═══════════════════════════════════════════════
+// ADMIN PASSWORD  ← cámbiala aquí
+// ═══════════════════════════════════════════════
+const ADMIN_PASS = 'CMJ2024admin';
+
+// ═══════════════════════════════════════════════
+// MODELS
+// All variables keyed by short id
+// Each model has powerEq and heightEq (null if not applicable)
+// ═══════════════════════════════════════════════
+const VARS_META = {
+  Peso:   { label:'Peso',    desc:'Peso (kg)' },
+  Talla:  { label:'Talla',   desc:'Talla (cm)' },
+  IMC:    { label:'IMC',     desc:'Índice Masa Corporal (kg/m²)' },
+  MM:     { label:'MM',      desc:'Masa Muscular (kg)' },
+  MLG:    { label:'MLG',     desc:'Masa Libre de Grasa (kg)' },
+  MG:     { label:'MG',      desc:'Masa Grasa (kg)' },
+  MME:    { label:'MME',     desc:'Masa Músculo Esquelética (kg)' },
+  MMag:   { label:'MMag',    desc:'Masa Magra (kg)' },
+  IFF:    { label:'IFF',     desc:'Índice Masa Libre de Grasa' },
+  IG:     { label:'IG',      desc:'Índice de Grasa (kg/m²)' },
+  IMG:    { label:'IMG',     desc:'Índice de Grasa Corporal (kg/m²)' },
+  IMME:   { label:'IMME',   desc:'Índice Masa Muscular Esq. (kg/m²)' },
+  IMLG:   { label:'IMLG',   desc:'Índice Masa Libre de Grasa (kg/m²)' },
+  PctMME: { label:'%MME',   desc:'% Músculo Esquelético (0–100)' },
+  PctM:   { label:'%M',     desc:'% Muscular (0–1 decimal)' },
+  PctG:   { label:'%G',     desc:'% Grasa Corporal (0–1 decimal)' },
+  PctMG:  { label:'%MG',   desc:'% Grasa Corporal (0–100)' },
+  ScoreTB:{ label:'Score TB',desc:'Test de Beighton (0–9)' },
+  CST30:  { label:'30CST',  desc:'Chair Stand Test (reps)' },
+  IPAQ:   { label:'IPAQ',   desc:'Puntaje IPAQ' },
+  LTDer:  { label:'LT Der', desc:'Dorsiflexión derecha (°)' },
+  LT:     { label:'LT',     desc:'Lunge Test dorsiflexión (°)' },
+  Sexo:   { label:'Sexo',   desc:'0 = Masculino · 1 = Femenino', isSelect:true },
+};
+
+// Each model: { id, name, pop, tag, vars:[key,...],
+//   powerEq:{ intercept, coefs:{key:val}, r2, rmse, eqStr } | null,
+//   heightEq:{ intercept, coefs:{key:val}, r2, rmse, eqStr } | null }
+const MODELS = [
+  {
+    id:'comp_all', name:'Composición Corporal', pop:'Toda la Población', tag:'all',
+    vars:['Peso','Talla','MME','MM','IMLG','IMME'],
+    powerEq: null,
+    heightEq:{
+      intercept:-216.66,
+      coefs:{ Peso:-0.34, Talla:1.51, MME:8.0, MM:-6.70, IMLG:10.06, IMME:-9.60 },
+      r2:0.66, rmse:5.4259,
+      eqStr:'Y(cm) = -216.66 - 0.34·Peso + 1.51·Talla + 8.0·MME - 6.70·MM + 10.06·IMLG - 9.60·IMME'
+    }
+  },
+  {
+    id:'mixto_all', name:'Mixto', pop:'Toda la Población', tag:'all',
+    vars:['Peso','IMC','PctMME','MM','MLG','IMLG','PctMG','IMG','ScoreTB','MLG','MG','ScoreTB','CST30'],
+    powerEq:{
+      intercept:-275.10,
+      coefs:{ MLG:18.16, MG:4.05, ScoreTB:45.66, CST30:1.90 },
+      r2:0.896, rmse:71,
+      eqStr:'Y(W) = -275.10 + 18.16·MLG + 4.05·MG + 45.66·Score_TB + 1.90·30CST'
+    },
+    heightEq:{
+      intercept:-272.32,
+      coefs:{ Peso:-0.64, IMC:-4.24, PctMME:525.24, MM:-16.33, MLG:16.16, IMLG:4.69, PctMG:300.63, IMG:4.48, ScoreTB:6.24 },
+      r2:0.66, rmse:5.4515,
+      eqStr:'Y(cm) = -272.32 - 0.64·Peso - 4.24·IMC + 525.24·%MME - 16.33·MM + 16.16·MLG + 4.69·IMLG + 300.63·%MG + 4.48·IMG + 6.24·Score_TB'
+    }
+  },
+  {
+    id:'body_all', name:'Body', pop:'Toda la Población', tag:'all',
+    vars:['IMC','MM','IFF','IG'],
+    powerEq:{
+      intercept:-145.25,
+      coefs:{ IMC:-235.2, MM:25.92, IFF:242.47, IG:244.67 },
+      r2:0.862, rmse:81.7,
+      eqStr:'Y(W) = -145.25 - 235.2·IMC + 25.92·MM + 242.47·IFF + 244.67·IG'
+    },
+    heightEq: null
+  },
+  {
+    id:'comp_nohiper', name:'Composición Corporal', pop:'No Hiperlaxa', tag:'nohiper',
+    vars:['Peso','MM','MLG','IMLG'],
+    powerEq: null,
+    heightEq:{
+      intercept:-4.49,
+      coefs:{ Peso:-0.62, MM:-13.9, MLG:13.96, IMLG:1.73 },
+      r2:0.66, rmse:5.5159,
+      eqStr:'Y(cm) = -4.49 - 0.62·Peso - 13.9·MM + 13.96·MLG + 1.73·IMLG'
+    }
+  },
+  {
+    id:'nohiperBody', name:'NohiperBody', pop:'No Hiperlaxa', tag:'nohiper',
+    vars:['Talla','MM','MMag','IFF','IG','IMME'],
+    powerEq:{
+      intercept:-2769.40,
+      coefs:{ Talla:17.14, MM:115.25, MMag:-76.40, IFF:124.67, IG:16.95, IMME:-174.47 },
+      r2:0.919, rmse:66.4,
+      eqStr:'Y(W) = -2769.40 + 17.14·Talla + 115.25·MM - 76.40·MMag + 124.67·IFF + 16.95·IG - 174.47·IMME'
+    },
+    heightEq: null
+  },
+  {
+    id:'nohiperBody2', name:'NohiperBody2', pop:'No Hiperlaxa', tag:'nohiper',
+    vars:['MM','IG'],
+    powerEq:{
+      intercept:-220.85,
+      coefs:{ MM:31.93, IG:12.83 },
+      r2:0.900, rmse:74,
+      eqStr:'Y(W) = -220.85 + 31.93·MM + 12.83·IG'
+    },
+    heightEq: null
+  },
+  {
+    id:'mixto_nohiper', name:'Mixto', pop:'No Hiperlaxa', tag:'nohiper',
+    vars:['Peso','MME','CST30','MM','PctM'],
+    powerEq:{
+      intercept:67.67,
+      coefs:{ MM:34.93, PctM:-1033.20, CST30:4.62 },
+      r2:0.912, rmse:69.3,
+      eqStr:'Y(W) = 67.67 + 34.93·MM - 1033.20·%M + 4.62·30CST'
+    },
+    heightEq:{
+      intercept:7.36,
+      coefs:{ Peso:-0.39, MME:1.35, CST30:0.27 },
+      r2:0.67, rmse:5.2859,
+      eqStr:'Y(cm) = 7.36 - 0.39·Peso + 1.35·MME + 0.27·30CST'
+    }
+  },
+  {
+    id:'func_nohiper', name:'Funcional', pop:'No Hiperlaxa', tag:'nohiper',
+    vars:['Sexo','Peso','Talla','CST30'],
+    powerEq:{
+      intercept:-665.98,
+      coefs:{ Sexo:-136.48, Peso:8.83, Talla:4.02, CST30:7.22 },
+      r2:0.872, rmse:83.5,
+      eqStr:'Y(W) = -665.98 - 136.48·Sexo + 8.83·Peso + 4.02·Talla + 7.22·30CST'
+    },
+    heightEq: null
+  },
+  {
+    id:'func_hiper', name:'Funcional', pop:'Hiperlaxa', tag:'hiper',
+    vars:['Sexo','Edad','IPAQ','LTDer'],
+    powerEq:{
+      intercept:790.96,
+      coefs:{ Sexo:-326.76, Edad:23.20, IPAQ:-60.05, LTDer:-10.63 },
+      r2:0.915, rmse:56.7,
+      eqStr:'Y(W) = 790.96 - 326.76·Sexo + 23.20·Edad - 60.05·IPAQ - 10.63·LT_Der'
+    },
+    heightEq: null
+  },
+  {
+    id:'body_hiper', name:'Body', pop:'Hiperlaxa', tag:'hiper',
+    vars:['IMC','MM','IMLG','LT','MLG','IFF','PctG'],
+    powerEq:{
+      intercept:-856.38,
+      coefs:{ IMC:-51.63, MLG:12.23, IFF:100.14, PctG:2049.40 },
+      r2:0.875, rmse:69,
+      eqStr:'Y(W) = -856.38 - 51.63·IMC + 12.23·MLG + 100.14·IFF + 2049.40·%G'
+    },
+    heightEq:{
+      intercept:-0.439,
+      coefs:{ IMC:-1.32, IMLG:3.60 },
+      r2:0.76, rmse:4.7274,
+      eqStr:'Y(cm) = -0.439 - 1.32·IMC + 3.60·IMLG'
+    }
+  },
+  {
+    id:'mixto_hiper', name:'Mixto', pop:'Hiperlaxa', tag:'hiper',
+    vars:['IMC','MM','IMLG','LT'],
+    powerEq: null,
+    heightEq:{
+      intercept:37.45,
+      coefs:{ IMC:-2.40, MM:-0.65, IMLG:5.68, LT:-0.75 },
+      r2:0.75, rmse:4.8046,
+      eqStr:'Y(cm) = 37.45 - 2.40·IMC - 0.65·MM + 5.68·IMLG - 0.75·LT'
+    }
+  },
+];
+
+// Unique vars needed for selected model
+function getUniqueVars(model) {
+  const allKeys = new Set();
+  if (model.powerEq)  Object.keys(model.powerEq.coefs).forEach(k => allKeys.add(k));
+  if (model.heightEq) Object.keys(model.heightEq.coefs).forEach(k => allKeys.add(k));
+  return [...allKeys];
+}
+
+let currentModel = MODELS[0];
+let history = [];
+let adminUnlocked = false;
+
+// ═══════════════════════════════════════════════
+// BUILD MODEL BUTTONS
+// ═══════════════════════════════════════════════
+const tagClass = { all:'b-all', nohiper:'b-nohiper', hiper:'b-hiper' };
+const tagLabel = { all:'Toda la Pob.', nohiper:'No Hiperlaxa', hiper:'Hiperlaxa' };
+
+function buildModelGrid() {
+  const grid = document.getElementById('modelGrid');
+  grid.innerHTML = '';
+  MODELS.forEach((m, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'model-btn' + (i===0?' active':'');
+    btn.dataset.id = m.id;
+
+    const hasP = m.powerEq  ? `<span class="badge b-r2">P R²=${m.powerEq.r2}</span>`  : '';
+    const hasH = m.heightEq ? `<span class="badge b-r2">A R²=${m.heightEq.r2}</span>` : '';
+
+    btn.innerHTML = `
+      <div class="mb-name">${m.name}</div>
+      <div class="mb-badges">
+        <span class="badge ${tagClass[m.tag]}">${tagLabel[m.tag]}</span>
+        ${hasP}${hasH}
+      </div>`;
+    btn.onclick = () => selectModel(m.id);
+    grid.appendChild(btn);
+  });
+}
+
+function selectModel(id) {
+  currentModel = MODELS.find(m => m.id === id);
+  document.querySelectorAll('.model-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.id === id));
+  buildInputs();
+  document.getElementById('resultsWrap').classList.remove('on');
+  document.getElementById('errMsg').classList.remove('on');
+}
+
+// ═══════════════════════════════════════════════
+// BUILD INPUTS
+// ═══════════════════════════════════════════════
+function buildInputs() {
+  const grid = document.getElementById('inputsGrid');
+  grid.innerHTML = '';
+  const keys = getUniqueVars(currentModel);
+  keys.forEach(k => {
+    const meta = VARS_META[k];
+    if (!meta) return;
+    const f = document.createElement('div');
+    f.className = 'field';
+    if (meta.isSelect) {
+      f.innerHTML = `<label>${meta.label}</label>
+        <div class="field-hint">${meta.desc}</div>
+        <select id="inp_${k}">
+          <option value="0">0 — Masculino</option>
+          <option value="1">1 — Femenino</option>
+        </select>`;
+    } else {
+      f.innerHTML = `<label>${meta.label}</label>
+        <div class="field-hint">${meta.desc}</div>
+        <input type="number" id="inp_${k}" placeholder="0.00" step="0.01">`;
+    }
+    grid.appendChild(f);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// OPTIONAL REAL VALUES TOGGLE
+// ═══════════════════════════════════════════════
+document.getElementById('toggleReal').addEventListener('change', function() {
+  document.getElementById('optFields').classList.toggle('visible', this.checked);
+});
+
+// ═══════════════════════════════════════════════
+// CALCULATE
+// ═══════════════════════════════════════════════
+function calcEq(eq) {
+  let Y = eq.intercept;
+  const vals = {};
+  for (const [k, coef] of Object.entries(eq.coefs)) {
+    const el = document.getElementById(`inp_${k}`);
+    if (!el) return null;
+    const v = el.tagName === 'SELECT' ? parseFloat(el.value) : parseFloat(el.value);
+    if (isNaN(v) || el.value === '') return null;
+    vals[k] = v;
+    Y += coef * v;
+  }
+  return Math.round(Y * 100) / 100;
+}
+
+function statBox(label, value, cls='sv-muted') {
+  return `<div class="stat-mini">
+    <div class="stat-mini-label">${label}</div>
+    <div class="stat-mini-val ${cls}">${value}</div>
+  </div>`;
+}
+
+function renderEq(eqStr, color='') {
+  return eqStr.replace(/^Y/, `<span${color?' class="'+color+'"':''}>Y</span>`);
+}
+
+function renderResult(eq, predicted, realVal, cardColor, barId, lblL, lblR, statsId, eqId, unit) {
+  if (predicted === null) {
+    document.getElementById(eqId).innerHTML = `<span style="color:var(--muted)">— Modelo no aplica para este tipo de ecuación —</span>`;
+    document.getElementById(statsId).innerHTML = '';
+    return;
+  }
+
+  const hasReal = realVal !== null && !isNaN(realVal);
+  const errorW  = hasReal ? +(predicted - realVal).toFixed(2) : null;
+  const absErr  = hasReal ? Math.abs(errorW) : null;
+  const pctErr  = hasReal ? (absErr / Math.abs(realVal) * 100).toFixed(1) : null;
+  const isBad   = hasReal && absErr > eq.rmse;
+
+  let html = '';
+  html += statBox('R² Modelo', eq.r2, cardColor==='cyan'?'sv-cyan':'sv-green');
+  html += statBox('RMSE', `${eq.rmse} ${unit}`, 'sv-muted');
+  html += statBox('Predicho', `${predicted.toFixed(1)} ${unit}`, cardColor==='cyan'?'sv-cyan':'sv-green');
+  if (hasReal) {
+    html += statBox('Real', `${realVal.toFixed(1)} ${unit}`, 'sv-muted');
+    html += statBox('Error', `${errorW>=0?'+':''}${errorW} ${unit}`, isBad?'sv-red':'sv-amber');
+    html += statBox('Error %', `${pctErr}%`, isBad?'sv-red':'sv-amber');
+  }
+  document.getElementById(statsId).innerHTML = html;
+
+  // Comparison bar
+  if (hasReal) {
+    const cmpEl = document.getElementById(barId.replace('bar','cmp'));
+    cmpEl.style.display = 'block';
+    const mn = Math.min(predicted, realVal)*0.9, mx = Math.max(predicted, realVal)*1.05;
+    const w = ((Math.max(predicted,realVal) - mn)/(mx - mn)*100).toFixed(0);
+    document.getElementById(barId).style.width = w+'%';
+    document.getElementById(lblL).textContent = `Pred: ${predicted.toFixed(1)} ${unit}`;
+    document.getElementById(lblR).textContent = `Real: ${realVal.toFixed(1)} ${unit}`;
+  } else {
+    const cmpEl = document.getElementById(barId.replace('bar','cmp'));
+    if (cmpEl) cmpEl.style.display = 'none';
+  }
+
+  document.getElementById(eqId).innerHTML = '📐 ' + renderEq(eq.eqStr, cardColor==='green'?'green':'');
+}
+
+function predict() {
+  const errEl = document.getElementById('errMsg');
+  errEl.classList.remove('on');
+
+  // Check all required inputs filled
+  const keys = getUniqueVars(currentModel);
+  let missing = false;
+  keys.forEach(k => {
+    const el = document.getElementById(`inp_${k}`);
+    if (el && el.tagName !== 'SELECT' && (el.value==='' || isNaN(parseFloat(el.value)))) missing = true;
+  });
+  if (missing) {
+    errEl.textContent = '⚠ Por favor completa todos los campos antes de calcular.';
+    errEl.classList.add('on'); return;
+  }
+
+  const hasReal = document.getElementById('toggleReal').checked;
+  const realPower  = hasReal ? parseFloat(document.getElementById('realPower').value)  : null;
+  const realHeight = hasReal ? parseFloat(document.getElementById('realHeight').value) : null;
+
+  const predPower  = currentModel.powerEq  ? calcEq(currentModel.powerEq)  : null;
+  const predHeight = currentModel.heightEq ? calcEq(currentModel.heightEq) : null;
+
+  // Power result
+  if (predPower !== null) {
+    document.getElementById('resPowerVal').innerHTML =
+      `${predPower.toLocaleString('es',{minimumFractionDigits:1,maximumFractionDigits:1})}<span class="big-unit">W</span>`;
+    document.getElementById('resPowerModel').textContent =
+      `${currentModel.name} · ${currentModel.pop} · R²=${currentModel.powerEq.r2}`;
+  } else {
+    document.getElementById('resPowerVal').innerHTML = `<span style="color:var(--muted);font-size:1rem">No aplica</span>`;
+    document.getElementById('resPowerModel').textContent = 'Este modelo no tiene ecuación de potencia';
+  }
+  renderResult(currentModel.powerEq||{r2:'—',rmse:'—',eqStr:''},
+    predPower, realPower, 'cyan','barPower','blPowerL','blPowerR','statsPower','eqPower','W');
+
+  // Height result
+  if (predHeight !== null) {
+    document.getElementById('resHeightVal').innerHTML =
+      `${predHeight.toFixed(1)}<span class="big-unit">cm</span>`;
+    document.getElementById('resHeightModel').textContent =
+      `${currentModel.name} · ${currentModel.pop} · R²=${currentModel.heightEq.r2}`;
+  } else {
+    document.getElementById('resHeightVal').innerHTML = `<span style="color:var(--muted);font-size:1rem">No aplica</span>`;
+    document.getElementById('resHeightModel').textContent = 'Este modelo no tiene ecuación de altura';
+  }
+  renderResult(currentModel.heightEq||{r2:'—',rmse:'—',eqStr:''},
+    predHeight, realHeight, 'green','barHeight','blHeightL','blHeightR','statsHeight','eqHeight','cm');
+
+  document.getElementById('resultsWrap').classList.add('on');
+  document.getElementById('resultsWrap').scrollIntoView({behavior:'smooth',block:'start'});
+
+  // Save to history
+  const now = new Date();
+  const ts = now.toLocaleDateString('es') + ' ' + now.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+  const inputVals = {};
+  keys.forEach(k => {
+    const el = document.getElementById(`inp_${k}`);
+    if (el) inputVals[VARS_META[k]?.label||k] = el.tagName==='SELECT' ? (el.value==='0'?'0(M)':'1(F)') : parseFloat(el.value);
+  });
+
+  history.unshift({
+    ts, model:currentModel.name, pop:currentModel.pop,
+    predPower, realPower,
+    predHeight, realHeight,
+    powerR2: currentModel.powerEq?.r2  ?? '—',
+    powerRMSE: currentModel.powerEq?.rmse ?? '—',
+    heightR2: currentModel.heightEq?.r2  ?? '—',
+    heightRMSE: currentModel.heightEq?.rmse ?? '—',
+    inputs: inputVals,
+  });
+
+  if (adminUnlocked) renderHistory();
+}
+
+// ═══════════════════════════════════════════════
+// ADMIN / LOCK
+// ═══════════════════════════════════════════════
+function openLock() {
+  if (adminUnlocked) {
+    document.getElementById('historyPanel').classList.toggle('on');
+    return;
+  }
+  document.getElementById('lockOverlay').classList.add('on');
+  document.getElementById('passInput').value = '';
+  document.getElementById('lockErr').textContent = '';
+  setTimeout(() => document.getElementById('passInput').focus(), 100);
+}
+
+function closeLock() {
+  document.getElementById('lockOverlay').classList.remove('on');
+}
+
+function unlock() {
+  const val = document.getElementById('passInput').value;
+  if (val === ADMIN_PASS) {
+    adminUnlocked = true;
+    closeLock();
+    renderHistory();
+    document.getElementById('historyPanel').classList.add('on');
+    document.getElementById('historyPanel').scrollIntoView({behavior:'smooth',block:'start'});
+    document.querySelector('.btn-admin').textContent = '📊 Panel Administrador';
+  } else {
+    document.getElementById('lockErr').textContent = '❌ Contraseña incorrecta';
+    document.getElementById('passInput').select();
+  }
+}
+
+// ═══════════════════════════════════════════════
+// RENDER HISTORY TABLE
+// ═══════════════════════════════════════════════
+function renderHistory() {
+  const tbody = document.getElementById('histBody');
+  document.getElementById('hCount').textContent = `${history.length} registro${history.length!==1?'s':''}`;
+  tbody.innerHTML = '';
+  history.forEach((e, i) => {
+    const n = history.length - i;
+    const hp = e.predPower!==null && e.realPower!==null && !isNaN(e.realPower);
+    const hh = e.predHeight!==null && e.realHeight!==null && !isNaN(e.realHeight);
+    const ep = hp ? +(e.predPower - e.realPower).toFixed(2) : null;
+    const eh = hh ? +(e.predHeight - e.realHeight).toFixed(2) : null;
+    const pctP = hp ? (Math.abs(ep)/Math.abs(e.realPower)*100).toFixed(1) : null;
+    const pctH = hh ? (Math.abs(eh)/Math.abs(e.realHeight)*100).toFixed(1) : null;
+    const badP = hp && Math.abs(ep) > (e.powerRMSE||0);
+    const badH = hh && Math.abs(eh) > (e.heightRMSE||0);
+
+    const dash = `<span class="td-muted">—</span>`;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${n}</td>
+      <td class="td-muted">${e.ts}</td>
+      <td>${e.model}</td>
+      <td class="td-muted">${e.pop}</td>
+      <td class="td-cyan">${e.predPower!==null ? e.predPower.toFixed(1) : dash}</td>
+      <td>${hp ? e.realPower.toFixed(1) : dash}</td>
+      <td class="${hp?(badP?'td-red':'td-amber'):''}">${hp?(ep>=0?'+':'')+ep : dash}</td>
+      <td class="${hp?(badP?'td-red':'td-amber'):''}">${hp?pctP+'%':dash}</td>
+      <td class="td-green">${e.predHeight!==null ? e.predHeight.toFixed(1) : dash}</td>
+      <td>${hh ? e.realHeight.toFixed(1) : dash}</td>
+      <td class="${hh?(badH?'td-red':'td-amber'):''}">${hh?(eh>=0?'+':'')+eh : dash}</td>
+      <td class="${hh?(badH?'td-red':'td-amber'):''}">${hh?pctH+'%':dash}</td>
+      <td class="td-muted">${e.powerR2}</td>
+      <td class="td-muted">${e.powerRMSE}</td>
+      <td class="td-muted">${e.heightR2}</td>
+      <td class="td-muted">${e.heightRMSE}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function clearHistory() {
+  if (!confirm('¿Seguro que quieres borrar todo el historial?')) return;
+  history = [];
+  renderHistory();
+}
+
+// ═══════════════════════════════════════════════
+// EXPORT EXCEL
+// ═══════════════════════════════════════════════
+function exportXLSX() {
+  if (!history.length) { alert('No hay registros aún.'); return; }
+
+  const rows = history.map((e, i) => {
+    const n = history.length - i;
+    const hp = e.predPower!==null && e.realPower!==null && !isNaN(e.realPower);
+    const hh = e.predHeight!==null && e.realHeight!==null && !isNaN(e.realHeight);
+    const ep = hp ? +(e.predPower - e.realPower).toFixed(2) : '';
+    const eh = hh ? +(e.predHeight - e.realHeight).toFixed(2) : '';
+    const row = {
+      'N°': n,
+      'Fecha/Hora': e.ts,
+      'Modelo': e.model,
+      'Población': e.pop,
+      'Potencia Predicha (W)': e.predPower ?? '',
+      'Potencia Real (W)': hp ? e.realPower : '',
+      'Error Potencia (W)': ep,
+      'Error Potencia (%)': hp ? +(Math.abs(ep)/Math.abs(e.realPower)*100).toFixed(1) : '',
+      'Altura Predicha (cm)': e.predHeight ?? '',
+      'Altura Real (cm)': hh ? e.realHeight : '',
+      'Error Altura (cm)': eh,
+      'Error Altura (%)': hh ? +(Math.abs(eh)/Math.abs(e.realHeight)*100).toFixed(1) : '',
+      'R² Potencia': e.powerR2,
+      'RMSE Potencia': e.powerRMSE,
+      'R² Altura': e.heightR2,
+      'RMSE Altura': e.heightRMSE,
+    };
+    Object.entries(e.inputs).forEach(([k,v]) => row[k] = v);
+    return row;
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'CMJ Predicciones');
+  ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.max(k.length+2, 14) }));
+  const date = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `CMJ_Predicciones_${date}.xlsx`);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+buildModelGrid();
+buildInputs();
+</script>
+</body>
+</html>
